@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dr.よこぼ サバイバル - 研究惑星クレアス</title>
+<style>
+  :root {
+    --cyan: #5ae8ff;
+    --panel: rgba(12, 20, 28, 0.62);
+    --panel-border: rgba(110, 200, 240, 0.35);
+    --text: #e8f4fa;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  body {
+    font-family: "Yu Gothic UI", "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+    color: var(--text);
+    user-select: none;
+  }
+  #game { display: block; width: 100%; height: 100%; }
+
+  /* ===== HUD 全体 ===== */
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #hud.show { display: block; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    backdrop-filter: blur(4px);
+  }
+
+  /* ===== 左上: ステータス ===== */
+  #status {
+    position: absolute; top: 14px; left: 14px;
+    display: flex; gap: 10px; padding: 8px 12px 8px 8px;
+    align-items: center;
+  }
+  #portrait {
+    width: 56px; height: 56px; border-radius: 6px;
+    border: 2px solid var(--panel-border);
+  }
+  #statusBars { display: flex; flex-direction: column; gap: 4px; }
+  #statusName { font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+  #statusName span { color: var(--cyan); font-size: 11px; margin-left: 6px; }
+  .bar {
+    width: 190px; height: 9px; border-radius: 4px;
+    background: rgba(255,255,255,0.12); overflow: hidden;
+    position: relative;
+  }
+  .bar > div { height: 100%; border-radius: 4px; transition: width 0.25s; }
+  #hpBar div { background: linear-gradient(90deg, #ffd24a, #ffaa2a); }
+  #hpBar.low div { background: #ff4a3a; }
+  #stBar div { background: linear-gradient(90deg, #4ae0ff, #2a9ad8); }
+  #huBar div { background: linear-gradient(90deg, #ff9a4a, #e07a2a); }
+  #huBar.low div { background: #ff5a2a; }
+  .bar .num {
+    position: absolute; right: 4px; top: -1px;
+    font-size: 8px; color: rgba(255,255,255,0.85); line-height: 10px;
+  }
+
+  /* ===== 左: クエスト ===== */
+  #questPanel {
+    position: absolute; top: 104px; left: 14px;
+    width: 250px; padding: 10px 12px; font-size: 12px;
+  }
+  .qhead {
+    font-weight: bold; font-size: 11px; letter-spacing: 1px;
+    padding: 3px 6px; margin: 4px 0; border-radius: 3px;
+  }
+  .qhead.main { background: rgba(60, 180, 230, 0.3); color: var(--cyan); }
+  .qhead.sub { background: rgba(230, 170, 60, 0.25); color: #ffd24a; }
+  .qitem { padding: 2px 4px; line-height: 1.5; }
+  .qitem.done { color: #7ae87a; opacity: 0.85; }
+
+  /* ===== 右上: ミニマップ ===== */
+  #mapWrap {
+    position: absolute; top: 14px; right: 14px;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px;
+  }
+  #mapLabel { font-size: 11px; margin-bottom: 5px; letter-spacing: 0.5px; }
+  #minimap { width: 170px; height: 170px; }
+  #mapInfo { display: flex; gap: 12px; margin-top: 5px; font-size: 12px; }
+  #clock { color: var(--cyan); font-weight: bold; }
+
+  /* ===== 上中央: ニャビットのダイアログ ===== */
+  #dialogue {
+    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    max-width: 520px; padding: 10px 16px;
+    font-size: 13px; line-height: 1.6;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
+  #dialogue.show { opacity: 1; }
+  #dialogue .name { color: var(--cyan); font-weight: bold; font-size: 12px; display: block; margin-bottom: 2px; }
+
+  /* ===== 中央: プロンプト・トースト ===== */
+  #crosshair {
+    position: absolute; top: 50%; left: 50%;
+    width: 4px; height: 4px; border-radius: 50%;
+    background: rgba(255,255,255,0.7); transform: translate(-50%, -50%);
+  }
+  #prompt {
+    position: absolute; top: 58%; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; font-size: 14px;
+    opacity: 0; transition: opacity 0.15s; text-align: center;
+  }
+  #prompt.show { opacity: 1; }
+  #prompt b { color: var(--cyan); border: 1px solid var(--cyan); border-radius: 3px; padding: 0 6px; margin-right: 4px; font-size: 12px; }
+  #promptProgress {
+    width: 160px; height: 6px; margin: 6px auto 0;
+    background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden;
+  }
+  #promptProgress div { height: 100%; background: var(--cyan); width: 0; }
+  #toast {
+    position: absolute; top: 30%; left: 50%; transform: translateX(-50%);
+    padding: 8px 20px; font-size: 13px; color: #ffe9a0;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ===== 下: ホットバー ===== */
+  #hotbar {
+    position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px;
+  }
+  .slot {
+    width: 58px; height: 58px; position: relative;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  }
+  .slot.selected { border-color: var(--cyan); box-shadow: 0 0 10px rgba(90, 232, 255, 0.5); }
+  .slot.empty .icon { opacity: 0.22; filter: grayscale(1); }
+  .slot .icon { font-size: 24px; }
+  .slot .key { position: absolute; top: 2px; left: 4px; font-size: 9px; color: rgba(255,255,255,0.6); }
+  .slot .count { position: absolute; bottom: 2px; right: 4px; font-size: 10px; color: #ffe066; font-weight: bold; }
+  .slot .label {
+    position: absolute; bottom: -16px; width: 100%; text-align: center;
+    font-size: 9px; color: rgba(255,255,255,0.55); white-space: nowrap;
+  }
+
+  /* ===== 右下: 操作ヒント ===== */
+  #hints {
+    position: absolute; bottom: 14px; right: 14px;
+    font-size: 11px; text-align: right; line-height: 1.8;
+    color: rgba(232, 244, 250, 0.8);
+    padding: 8px 12px;
+  }
+  #hints b { color: var(--cyan); border: 1px solid rgba(90,232,255,0.5); border-radius: 3px; padding: 0 5px; font-size: 10px; }
+
+  /* ===== クラフト・インベントリ ===== */
+  #craftMenu, #invMenu {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 460px; max-height: 70vh; padding: 16px;
+    display: none; pointer-events: auto; overflow-y: auto;
+  }
+  #craftMenu.show, #invMenu.show { display: block; }
+  .menu-title { font-size: 16px; font-weight: bold; color: var(--cyan); margin-bottom: 10px; letter-spacing: 2px; }
+  .recipe, .inv-item {
+    padding: 9px 10px; margin-bottom: 6px; border-radius: 6px;
+    background: rgba(255,255,255,0.06); cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .recipe:hover { border-color: var(--cyan); background: rgba(90,232,255,0.1); }
+  .recipe.disabled { opacity: 0.45; cursor: not-allowed; }
+  .recipe.disabled:hover { border-color: transparent; background: rgba(255,255,255,0.06); }
+  .r-main { display: flex; align-items: center; gap: 8px; }
+  .r-icon { font-size: 20px; }
+  .r-name { font-weight: bold; font-size: 14px; }
+  .r-cost { font-size: 11px; margin-top: 3px; }
+  .r-cost .ok { color: #7ae87a; margin-right: 8px; }
+  .r-cost .ng { color: #ff7a6a; margin-right: 8px; }
+  .r-desc { font-size: 11px; color: rgba(232,244,250,0.6); margin-top: 2px; }
+  .inv-item { cursor: default; }
+  .inv-n { float: right; color: #ffe066; font-weight: bold; }
+  .inv-empty { text-align: center; padding: 20px; color: rgba(255,255,255,0.4); }
+
+  /* ===== ヴィネット ===== */
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    box-shadow: inset 0 0 120px rgba(0,0,0,0.45);
+    transition: box-shadow 0.6s;
+  }
+  #vignette.danger { box-shadow: inset 0 0 160px rgba(180, 20, 20, 0.55); }
+
+  /* ===== オーバーレイ(タイトル・死亡・勝利) ===== */
+  .overlay {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(4, 10, 18, 0.82); z-index: 10; text-align: center;
+  }
+  .overlay.show { display: flex; }
+  .overlay h1 { font-size: 42px; letter-spacing: 4px; margin-bottom: 8px; }
+  .overlay h1 .sub { display: block; font-size: 15px; color: var(--cyan); letter-spacing: 8px; margin-bottom: 8px; }
+  .overlay p { font-size: 14px; line-height: 1.9; color: rgba(232,244,250,0.85); max-width: 560px; }
+  .overlay button {
+    margin-top: 22px; padding: 12px 44px; font-size: 16px; font-weight: bold;
+    font-family: inherit; letter-spacing: 2px;
+    background: linear-gradient(135deg, #2a9ad8, #5ae8ff); color: #06222e;
+    border: none; border-radius: 6px; cursor: pointer;
+  }
+  .overlay button:hover { filter: brightness(1.15); }
+  .overlay button.ghost {
+    background: transparent; color: var(--cyan); border: 1px solid var(--cyan);
+  }
+  .controls-table {
+    margin-top: 18px; font-size: 12.5px; color: rgba(232,244,250,0.75);
+    display: grid; grid-template-columns: auto auto; gap: 4px 18px; text-align: left;
+  }
+  .controls-table b { color: var(--cyan); }
+  #victoryScreen h1 { color: #ffe066; }
+  #deathScreen h1 { color: #ff6a5a; }
+  #victoryStats { margin-top: 12px; font-size: 15px; line-height: 2; color: #ffe9a0; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- タイトル画面 -->
+<div id="title" class="overlay show">
+  <h1><span class="sub">YOKOBO AI LAB PRESENTS</span>Dr.よこぼ サバイバル</h1>
+  <p>研究惑星クレアスの調査中、嵐で着陸ポッドが流されてしまった。<br>
+  相棒ロボ「ニャビット」と力を合わせ、資源を集めて生き延び、<br>
+  YKB研究基地から救助信号を送るのニャ!</p>
+  <div class="controls-table">
+    <div><b>WASD</b> 移動 / <b>Shift</b> ダッシュ / <b>Space</b> ジャンプ</div><div><b>マウス</b> カメラ</div>
+    <div><b>E 長押し</b> 採集</div><div><b>左クリック</b> ツール使用・攻撃</div>
+    <div><b>右クリック / Q</b> アイテム使用</div><div><b>1〜8 / ホイール</b> アイテム選択</div>
+    <div><b>C</b> クラフト</div><div><b>Tab</b> インベントリ</div>
+  </div>
+  <div>
+    <button id="startBtn">はじめから</button>
+    <button id="continueBtn" class="ghost" style="display:none">つづきから</button>
+  </div>
+</div>
+
+<!-- 死亡画面 -->
+<div id="deathScreen" class="overlay">
+  <h1>力尽きた…</h1>
+  <p>ニャビット「所長ーーー!! しっかりするニャ!!」</p>
+  <button id="respawnBtn">復活する</button>
+</div>
+
+<!-- クリア画面 -->
+<div id="victoryScreen" class="overlay">
+  <h1>救助信号 送信成功!</h1>
+  <p>遠い空から救助シャトルのエンジン音が聞こえてくる。<br>
+  Dr.よこぼとニャビットは、また一つ伝説を作ったのだった。<br>「やさしいAIで、未来をもっと面白くするニャ!」</p>
+  <div id="victoryStats"></div>
+  <button id="restartBtn">もう一度遊ぶ</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="vignette"></div>
+
+  <div id="status" class="panel">
+    <canvas id="portrait" width="56" height="56"></canvas>
+    <div id="statusBars">
+      <div id="statusName">Dr.よこぼ <span id="levelText">Lv.1</span></div>
+      <div class="bar" id="hpBar"><div></div><span class="num" id="hpText"></span></div>
+      <div class="bar" id="stBar"><div></div></div>
+      <div class="bar" id="huBar"><div></div></div>
+    </div>
+  </div>
+
+  <div id="questPanel" class="panel"></div>
+
+  <div id="mapWrap" class="panel">
+    <div id="mapLabel">研究惑星クレアス・北部エリア</div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="mapInfo"><span id="dayText">Day 1</span><span id="clock">12:45</span></div>
+  </div>
+
+  <div id="dialogue" class="panel"><span class="name">ニャビット</span><span id="dialogueText"></span></div>
+
+  <div id="crosshair"></div>
+  <div id="prompt" class="panel"><span id="promptText"></span><div id="promptProgress"><div></div></div></div>
+  <div id="toast"></div>
+
+  <div id="hotbar"></div>
+
+  <div id="hints" class="panel">
+    <b>E</b> 採集 <b>C</b> クラフト <b>Tab</b> インベントリ<br>
+    <b>右クリック/Q</b> 使用 <b>左クリック</b> 攻撃
+  </div>
+
+  <div id="craftMenu" class="panel">
+    <div class="menu-title">クラフト</div>
+    <div id="craftList"></div>
+  </div>
+  <div id="invMenu" class="panel">
+    <div class="menu-title">インベントリ</div>
+    <div id="invList"></div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
