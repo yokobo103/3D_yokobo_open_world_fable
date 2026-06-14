@@ -41,6 +41,9 @@ class Game {
     this.camDist = 5.2;
 
     this.input = { keys: {}, mouseDown: false };
+    this.touchMode = matchMedia('(hover: none), (pointer: coarse)').matches;
+    this.touchMove = { id: null, active: false, x: 0, y: 0 };
+    this.touchLook = { id: null, x: 0, y: 0 };
     this.harvestTarget = null;
     this.harvestProgress = 0;
     this.started = false;
@@ -63,6 +66,7 @@ class Game {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(innerWidth, innerHeight);
+      this.touchMode = matchMedia('(hover: none), (pointer: coarse)').matches;
     });
 
     addEventListener('keydown', (e) => {
@@ -113,6 +117,148 @@ class Game {
       localStorage.removeItem(SAVE_KEY);
       location.reload();
     });
+
+    this.bindTouchControls();
+  }
+
+  bindTouchControls() {
+    const controls = document.getElementById('touchControls');
+    const stick = document.getElementById('moveStick');
+    const knob = document.getElementById('moveKnob');
+    const lookPad = document.getElementById('lookPad');
+    if (!controls || !stick || !knob || !lookPad) return;
+
+    const resetMove = () => {
+      this.touchMove = { id: null, active: false, x: 0, y: 0 };
+      this.input.keys.KeyW = false;
+      this.input.keys.KeyA = false;
+      this.input.keys.KeyS = false;
+      this.input.keys.KeyD = false;
+      knob.style.transform = 'translate(0px, 0px)';
+    };
+    const setMoveFromTouch = (touch) => {
+      const rect = stick.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const radius = rect.width * 0.36;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const len = Math.hypot(dx, dy);
+      if (len > radius) {
+        dx = dx / len * radius;
+        dy = dy / len * radius;
+      }
+      this.touchMove.x = dx / radius;
+      this.touchMove.y = dy / radius;
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const dead = 0.22;
+      this.input.keys.KeyW = this.touchMove.y < -dead;
+      this.input.keys.KeyS = this.touchMove.y > dead;
+      this.input.keys.KeyA = this.touchMove.x < -dead;
+      this.input.keys.KeyD = this.touchMove.x > dead;
+    };
+
+    stick.addEventListener('touchstart', (e) => {
+      if (!this.started || this.touchMove.id !== null) return;
+      e.preventDefault();
+      const touch = e.changedTouches[0];
+      this.touchMove.id = touch.identifier;
+      this.touchMove.active = true;
+      setMoveFromTouch(touch);
+    }, { passive: false });
+    stick.addEventListener('touchmove', (e) => {
+      if (this.touchMove.id === null) return;
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === this.touchMove.id) {
+          e.preventDefault();
+          setMoveFromTouch(touch);
+          break;
+        }
+      }
+    }, { passive: false });
+    const endMove = (e) => {
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === this.touchMove.id) {
+          e.preventDefault();
+          resetMove();
+          break;
+        }
+      }
+    };
+    stick.addEventListener('touchend', endMove, { passive: false });
+    stick.addEventListener('touchcancel', endMove, { passive: false });
+
+    lookPad.addEventListener('touchstart', (e) => {
+      if (!this.started || this.ui.craftOpen || this.ui.invOpen || this.touchLook.id !== null) return;
+      const touch = e.changedTouches[0];
+      const target = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (target?.closest('#moveStick, #touchActions, #hotbar, .overlay, #craftMenu, #invMenu')) return;
+      e.preventDefault();
+      this.touchLook = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+    }, { passive: false });
+    lookPad.addEventListener('touchmove', (e) => {
+      if (this.touchLook.id === null) return;
+      for (const touch of e.changedTouches) {
+        if (touch.identifier !== this.touchLook.id) continue;
+        e.preventDefault();
+        const dx = touch.clientX - this.touchLook.x;
+        const dy = touch.clientY - this.touchLook.y;
+        this.touchLook.x = touch.clientX;
+        this.touchLook.y = touch.clientY;
+        this.camYaw -= dx * 0.006;
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.005, -0.4, 1.1);
+        break;
+      }
+    }, { passive: false });
+    const endLook = (e) => {
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === this.touchLook.id) {
+          e.preventDefault();
+          this.touchLook = { id: null, x: 0, y: 0 };
+          break;
+        }
+      }
+    };
+    lookPad.addEventListener('touchend', endLook, { passive: false });
+    lookPad.addEventListener('touchcancel', endLook, { passive: false });
+
+    controls.querySelectorAll('[data-touch-key]').forEach((btn) => {
+      const code = btn.dataset.touchKey;
+      const down = (e) => {
+        if (!this.started) return;
+        e.preventDefault();
+        this.input.keys[code] = true;
+        btn.classList.add('pressed');
+      };
+      const up = (e) => {
+        e.preventDefault();
+        this.input.keys[code] = false;
+        btn.classList.remove('pressed');
+      };
+      btn.addEventListener('touchstart', down, { passive: false });
+      btn.addEventListener('touchend', up, { passive: false });
+      btn.addEventListener('touchcancel', up, { passive: false });
+    });
+
+    controls.querySelectorAll('[data-touch-action]').forEach((btn) => {
+      btn.addEventListener('touchstart', (e) => {
+        if (!this.started) return;
+        e.preventDefault();
+        btn.classList.add('pressed');
+        const action = btn.dataset.touchAction;
+        if (action === 'primary') this.primaryAction();
+        if (action === 'use') this.useSelected();
+        if (action === 'next') this.player.hotbarIndex = (this.player.hotbarIndex + 1) % HOTBAR_ORDER.length;
+        if (action === 'craft') this.ui.toggleCraft();
+        if (action === 'inv') this.ui.toggleInv();
+      }, { passive: false });
+      const up = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+      };
+      btn.addEventListener('touchend', up, { passive: false });
+      btn.addEventListener('touchcancel', up, { passive: false });
+    });
   }
 
   startGame(load) {
@@ -121,7 +267,7 @@ class Game {
     document.getElementById('title').classList.remove('show');
     document.getElementById('hud').classList.add('show');
     this.started = true;
-    this.canvas.requestPointerLock();
+    if (!this.touchMode) this.canvas.requestPointerLock();
   }
 
   // ============ アクション ============
@@ -317,7 +463,7 @@ class Game {
     p.pos.set(rx, this.world.getHeight(rx, rz), rz);
     for (const d of this.enemies.drones) d.atkCd = 5; // 復活直後の猶予
     document.getElementById('deathScreen').classList.remove('show');
-    this.canvas.requestPointerLock();
+    if (!this.touchMode) this.canvas.requestPointerLock();
     this.ui.showDialogue('だ、大丈夫かニャ!? 無理は禁物ニャよ、所長…。', 6);
   }
 

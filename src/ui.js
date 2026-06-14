@@ -143,6 +143,7 @@ export class UI {
       slot.className = 'slot';
       slot.id = `slot-${i}`;
       slot.innerHTML = `<span class="key">${i + 1}</span><span class="icon"></span><span class="count"></span><span class="label"></span>`;
+      slot.addEventListener('click', () => { this.game.player.hotbarIndex = i; });
       bar.appendChild(slot);
     });
   }
