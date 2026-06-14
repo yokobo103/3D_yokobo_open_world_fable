@@ -9,6 +9,7 @@ export class UI {
     this.game = game;
     this.dialogueTimer = 0;
     this.toastTimer = 0;
+    this.hotbarHintTimer = 0;
     this.craftOpen = false;
     this.invOpen = false;
     this.drawPortrait();
@@ -143,9 +144,44 @@ export class UI {
       slot.className = 'slot';
       slot.id = `slot-${i}`;
       slot.innerHTML = `<span class="key">${i + 1}</span><span class="icon"></span><span class="count"></span><span class="label"></span>`;
-      slot.addEventListener('click', () => { this.game.player.hotbarIndex = i; });
+      let longPressTimer = null;
+      let longPressUsed = false;
+      const clearLongPress = () => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+        longPressTimer = null;
+      };
+      slot.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') e.preventDefault();
+        this.game.player.hotbarIndex = i;
+        this.showHotbarHint();
+        longPressUsed = false;
+        clearLongPress();
+        longPressTimer = setTimeout(() => {
+          longPressUsed = true;
+          this.game.useSelected();
+          this.showHotbarHint('使用しました');
+        }, 560);
+      });
+      slot.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'touch') e.preventDefault();
+        clearLongPress();
+        if (!longPressUsed) {
+          this.game.player.hotbarIndex = i;
+          this.showHotbarHint();
+        }
+      });
+      slot.addEventListener('pointerleave', clearLongPress);
+      slot.addEventListener('pointercancel', clearLongPress);
       bar.appendChild(slot);
     });
+  }
+
+  showHotbarHint(text = '長押しで使用') {
+    const el = $('hotbarHint');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    this.hotbarHintTimer = 1.8;
   }
 
   updateHotbar() {
@@ -232,6 +268,7 @@ export class UI {
     this.craftOpen = open;
     $('craftMenu').classList.toggle('show', open);
     if (open) { this.invOpen = false; $('invMenu').classList.remove('show'); this.renderCraft(); }
+    this.syncMenuState();
   }
 
   renderCraft() {
@@ -260,6 +297,11 @@ export class UI {
     this.invOpen = open;
     $('invMenu').classList.toggle('show', open);
     if (open) { this.craftOpen = false; $('craftMenu').classList.remove('show'); this.renderInv(); }
+    this.syncMenuState();
+  }
+
+  syncMenuState() {
+    document.body.classList.toggle('menu-open', this.craftOpen || this.invOpen);
   }
 
   renderInv() {
@@ -291,6 +333,10 @@ export class UI {
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) $('toast').classList.remove('show');
+    }
+    if (this.hotbarHintTimer > 0) {
+      this.hotbarHintTimer -= dt;
+      if (this.hotbarHintTimer <= 0) $('hotbarHint')?.classList.remove('show');
     }
     this.updateStats();
     this.updateHotbar();

@@ -154,6 +154,7 @@
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: 460px; max-height: 70vh; padding: 16px;
     display: none; pointer-events: auto; overflow-y: auto; z-index: 8;
+    overscroll-behavior: contain; touch-action: pan-y;
   }
   #craftMenu.show, #invMenu.show { display: block; }
   .menu-title { font-size: 16px; font-weight: bold; color: var(--cyan); margin-bottom: 10px; letter-spacing: 2px; }
@@ -213,10 +214,19 @@
   #deathScreen h1 { color: #ff6a5a; }
   #victoryStats { margin-top: 12px; font-size: 15px; line-height: 2; color: #ffe9a0; }
 
+  #hotbarHint {
+    position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%);
+    padding: 5px 10px; font-size: 11px; color: rgba(232,244,250,0.88);
+    opacity: 0; transition: opacity 0.16s; white-space: nowrap;
+    z-index: 7;
+  }
+  #hotbarHint.show { opacity: 1; }
+
   /* ===== Mobile touch controls ===== */
   #touchControls {
     position: fixed; inset: 0; display: none; pointer-events: none; z-index: 6;
   }
+  body.menu-open #touchControls { display: none !important; }
   #lookPad {
     position: absolute; inset: 0; pointer-events: auto;
   }
@@ -242,7 +252,6 @@
   }
   .touch-btn.primary { background: rgba(90, 232, 255, 0.72); color: #06222e; }
   .touch-btn.pressed { border-color: var(--cyan); box-shadow: 0 0 14px rgba(90,232,255,0.45); }
-  .touch-wide { border-radius: 18px; grid-column: span 2; }
 
   @media (hover: none), (pointer: coarse), (max-width: 760px) {
     #touchControls { display: block; }
@@ -259,12 +268,14 @@
     #dialogue { top: max(8px, env(safe-area-inset-top)); max-width: calc(100vw - 190px); padding: 7px 10px; font-size: 11px; }
     #prompt { top: auto; bottom: 276px; max-width: calc(100vw - 24px); font-size: 12px; padding: 7px 12px; }
     #toast { top: 20%; max-width: calc(100vw - 24px); font-size: 12px; }
-    #hotbar { bottom: max(214px, calc(env(safe-area-inset-bottom) + 214px)); gap: 3px; }
+    #hotbar { bottom: max(156px, calc(env(safe-area-inset-bottom) + 156px)); gap: 3px; }
+    #hotbarHint { bottom: max(204px, calc(env(safe-area-inset-bottom) + 204px)); }
     .slot { width: clamp(36px, 10.2vw, 42px); height: clamp(36px, 10.2vw, 42px); }
     .slot .icon { font-size: 19px; }
     .slot .label { display: none; }
     #hints { display: none; }
     #craftMenu, #invMenu { width: calc(100vw - 24px); max-height: 78vh; padding: 12px; }
+    .recipe, .inv-item { touch-action: manipulation; }
     .overlay { padding: 18px; justify-content: flex-start; padding-top: max(28px, env(safe-area-inset-top)); overflow-y: auto; }
     .overlay h1 { font-size: clamp(26px, 7vw, 38px); letter-spacing: 2px; }
     .overlay p { font-size: 12px; }
@@ -274,7 +285,8 @@
 
   @media (hover: none) and (orientation: landscape), (pointer: coarse) and (orientation: landscape) {
     #questPanel { max-height: 34vh; }
-    #hotbar { bottom: max(122px, calc(env(safe-area-inset-bottom) + 122px)); }
+    #hotbar { bottom: max(112px, calc(env(safe-area-inset-bottom) + 112px)); }
+    #hotbarHint { bottom: max(160px, calc(env(safe-area-inset-bottom) + 160px)); }
     #moveStick { width: 118px; height: 118px; }
     #moveKnob { left: 39px; top: 39px; width: 40px; height: 40px; }
     #touchActions { grid-template-columns: repeat(3, 50px); grid-auto-rows: 50px; }
@@ -347,6 +359,7 @@
   <div id="toast"></div>
 
   <div id="hotbar"></div>
+  <div id="hotbarHint" class="panel">長押しで使用</div>
 
   <div id="hints" class="panel">
     <b>E</b> 採集 <b>C</b> クラフト <b>Tab</b> インベントリ<br>
@@ -371,9 +384,7 @@
     <button class="touch-btn" data-touch-key="Space">JUMP</button>
     <button class="touch-btn primary" data-touch-action="primary">ATTACK</button>
     <button class="touch-btn" data-touch-key="KeyE">GET</button>
-    <button class="touch-btn" data-touch-action="use">USE</button>
-    <button class="touch-btn" data-touch-action="next">ITEM</button>
-    <button class="touch-btn touch-wide" data-touch-action="craft">CRAFT</button>
+    <button class="touch-btn" data-touch-action="craft">CRAFT</button>
     <button class="touch-btn" data-touch-action="inv">BAG</button>
   </div>
 </div>
