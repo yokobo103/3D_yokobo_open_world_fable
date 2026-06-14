@@ -12,6 +12,7 @@ export class UI {
     this.hotbarHintTimer = 0;
     this.craftOpen = false;
     this.invOpen = false;
+    this.craftIndex = 0;
     this.drawPortrait();
     this.buildHotbar();
     this.bakeMinimap();
@@ -275,11 +276,12 @@ export class UI {
     const g = this.game;
     const list = $('craftList');
     list.innerHTML = '';
-    RECIPES.forEach((r) => {
+    this.craftIndex = Math.min(this.craftIndex, Math.max(0, RECIPES.length - 1));
+    RECIPES.forEach((r, i) => {
       const item = ITEMS[r.out];
       const can = Object.entries(r.cost).every(([id, n]) => g.player.has(id, n));
       const row = document.createElement('div');
-      row.className = `recipe ${can ? '' : 'disabled'}`;
+      row.className = `recipe ${can ? '' : 'disabled'} ${i === this.craftIndex ? 'selected' : ''}`;
       const costText = Object.entries(r.cost)
         .map(([id, n]) => {
           const have = g.player.inventory[id] || 0;
@@ -287,9 +289,38 @@ export class UI {
         }).join(' ');
       row.innerHTML = `<div class="r-main"><span class="r-icon">${item.icon}</span><span class="r-name">${item.name}${r.n > 1 ? ` x${r.n}` : ''}</span></div>
         <div class="r-cost">${costText}</div><div class="r-desc">${item.desc}</div>`;
-      row.addEventListener('click', () => { if (can) g.craft(r); });
+      row.addEventListener('click', () => {
+        this.craftIndex = i;
+        this.updateCraftSelection();
+        if (can) g.craft(r);
+      });
       list.appendChild(row);
     });
+  }
+
+  moveCraftSelection(delta) {
+    if (!RECIPES.length) return;
+    this.craftIndex = (this.craftIndex + delta + RECIPES.length) % RECIPES.length;
+    this.updateCraftSelection(true);
+  }
+
+  updateCraftSelection(scroll = false) {
+    const rows = [...document.querySelectorAll('#craftList .recipe')];
+    rows.forEach((row, i) => row.classList.toggle('selected', i === this.craftIndex));
+    if (scroll) rows[this.craftIndex]?.scrollIntoView({ block: 'nearest' });
+  }
+
+  craftSelected() {
+    const recipe = RECIPES[this.craftIndex];
+    if (!recipe) return;
+    const can = Object.entries(recipe.cost).every(([id, n]) => this.game.player.has(id, n));
+    if (!can) {
+      this.toast('材料が足りません');
+      return;
+    }
+    this.game.craft(recipe);
+    this.craftIndex = Math.min(this.craftIndex, Math.max(0, RECIPES.length - 1));
+    this.updateCraftSelection(true);
   }
 
   // ---- インベントリ ----

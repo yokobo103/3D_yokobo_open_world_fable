@@ -70,15 +70,26 @@ class Game {
     });
 
     addEventListener('keydown', (e) => {
-      if (e.code === 'Tab') e.preventDefault();
+      if (e.code === 'Tab' || e.code === 'Enter' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
       this.input.keys[e.code] = true;
       if (!this.started) return;
+
+      if (this.ui.craftOpen) {
+        if (e.code === 'ArrowUp') this.ui.moveCraftSelection(-1);
+        if (e.code === 'ArrowDown') this.ui.moveCraftSelection(1);
+        if (e.code === 'Enter' && !e.repeat) this.ui.craftSelected();
+        if (e.code === 'KeyC') this.ui.toggleCraft(false);
+        if (e.code === 'Escape') this.ui.toggleCraft(false);
+        return;
+      }
 
       if (e.code === 'KeyC') this.ui.toggleCraft();
       if (e.code === 'Tab') this.ui.toggleInv();
       if (e.code === 'Escape') { this.ui.toggleCraft(false); this.ui.toggleInv(false); }
       if (e.code === 'KeyQ') this.useSelected();
       if (e.code === 'KeyF') this.useSelected();
+      if (e.code === 'Enter' && !e.repeat) this.useSelected();
+      if (e.code === 'KeyR' && !e.repeat) this.primaryAction();
       // 数字キーでホットバー
       const num = parseInt(e.code.replace('Digit', ''), 10);
       if (num >= 1 && num <= HOTBAR_ORDER.length) this.player.hotbarIndex = num - 1;

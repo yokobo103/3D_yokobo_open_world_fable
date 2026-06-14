@@ -148,6 +148,14 @@
     padding: 8px 12px;
   }
   #hints b { color: var(--cyan); border: 1px solid rgba(90,232,255,0.5); border-radius: 3px; padding: 0 5px; font-size: 10px; }
+  #pcHints {
+    position: absolute; bottom: 14px; right: 14px;
+    font-size: 11px; text-align: right; line-height: 1.8;
+    color: rgba(232, 244, 250, 0.88);
+    padding: 8px 12px; z-index: 4;
+  }
+  #pcHints b { color: var(--cyan); border: 1px solid rgba(90,232,255,0.5); border-radius: 3px; padding: 0 5px; font-size: 10px; }
+  #hints { display: none; }
 
   /* ===== クラフト・インベントリ ===== */
   #craftMenu, #invMenu {
@@ -163,7 +171,7 @@
     background: rgba(255,255,255,0.06); cursor: pointer;
     border: 1px solid transparent;
   }
-  .recipe:hover { border-color: var(--cyan); background: rgba(90,232,255,0.1); }
+  .recipe:hover, .recipe.selected { border-color: var(--cyan); background: rgba(90,232,255,0.1); }
   .recipe.disabled { opacity: 0.45; cursor: not-allowed; }
   .recipe.disabled:hover { border-color: transparent; background: rgba(255,255,255,0.06); }
   .r-main { display: flex; align-items: center; gap: 8px; }
@@ -273,7 +281,7 @@
     .slot { width: clamp(36px, 10.2vw, 42px); height: clamp(36px, 10.2vw, 42px); }
     .slot .icon { font-size: 19px; }
     .slot .label { display: none; }
-    #hints { display: none; }
+    #hints, #pcHints { display: none; }
     #craftMenu, #invMenu { width: calc(100vw - 24px); max-height: 78vh; padding: 12px; }
     .recipe, .inv-item { touch-action: manipulation; }
     .overlay { padding: 18px; justify-content: flex-start; padding-top: max(28px, env(safe-area-inset-top)); overflow-y: auto; }
@@ -364,6 +372,12 @@
   <div id="hints" class="panel">
     <b>E</b> 採集 <b>C</b> クラフト <b>Tab</b> インベントリ<br>
     <b>右クリック/Q</b> 使用 <b>左クリック</b> 攻撃
+  </div>
+
+  <div id="pcHints" class="panel">
+    <b>WASD</b> 移動 <b>Space</b> ジャンプ <b>Shift</b> ダッシュ<br>
+    <b>R</b> 攻撃 <b>E</b> 採集 <b>Enter/Q/F</b> 使用<br>
+    <b>C</b> クラフト <b>↑↓+Enter</b> 作成 <b>Tab</b> インベントリ
   </div>
 
   <div id="craftMenu" class="panel">
